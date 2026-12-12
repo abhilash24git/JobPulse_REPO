@@ -1,0 +1,8 @@
+resources:
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.jobpulse.name}
+      name: landing
+      volume_type: MANAGED
+      comment: Raw JSONL files from the producer (used when source_mode is volume)

@@ -1,0 +1,18 @@
+resources:
+  pipelines:
+    jobpulse_pipeline:
+      name: jobpulse_pipeline
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.jobpulse.name}
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      libraries:
+        - file:
+            path: ../pipelines/bronze.py
+      configuration:
+        jobpulse.source_mode: ${var.source_mode}
+        jobpulse.landing_path: /Volumes/${var.catalog}/${resources.schemas.jobpulse.name}/${resources.volumes.landing.name}/jobs
+        jobpulse.kafka.bootstrap_servers: ${var.kafka_bootstrap_servers}
+        jobpulse.kafka.topic: jobs.raw
+        jobpulse.kafka.secret_scope: jobpulse

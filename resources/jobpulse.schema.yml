@@ -1,0 +1,6 @@
+resources:
+  schemas:
+    jobpulse:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: JobPulse - real-time job market lakehouse

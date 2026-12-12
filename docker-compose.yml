@@ -1,0 +1,64 @@
+# Local Kafka for developing producers. Redpanda speaks the Kafka protocol,
+# starts in seconds and needs no ZooKeeper.
+#   docker compose up -d            -> broker + console (http://localhost:8080)
+#   docker compose --profile producer up producer   -> run the producer in a container
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    container_name: jobpulse-redpanda
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr=internal://0.0.0.0:8081,external://0.0.0.0:18081
+    ports:
+      - "19092:19092"
+      - "18081:18081"
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  init-topics:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        rpk topic create jobs.raw --brokers redpanda:9092 -p 6 -c cleanup.policy=compact,delete -c retention.ms=1209600000 -c max.message.bytes=10485760 || true
+        rpk topic create jobs.dlq --brokers redpanda:9092 -p 1 -c retention.ms=1209600000 || true
+        rpk topic list --brokers redpanda:9092
+
+  console:
+    image: docker.redpanda.com/redpandadata/console:v2.7.2
+    container_name: jobpulse-console
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_SCHEMAREGISTRY_ENABLED: "true"
+      KAFKA_SCHEMAREGISTRY_URLS: http://redpanda:8081
+    ports:
+      - "8080:8080"
+
+  producer:
+    profiles: ["producer"]
+    build:
+      context: .
+      dockerfile: docker/producer.Dockerfile
+    depends_on:
+      init-topics:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+    command: ["jobpulse-produce", "--sink", "kafka", "--interval-seconds", "900"]
+    volumes:
+      - ./.state:/app/.state

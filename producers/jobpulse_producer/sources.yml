@@ -1,0 +1,15 @@
+# Public job boards to poll. Both APIs are public and need no key.
+# Greenhouse: https://boards-api.greenhouse.io/v1/boards/<board>/jobs
+# Lever:      https://api.lever.co/v0/postings/<company>
+# Add companies you want to track. Keep the list modest and the poll interval
+# long (15+ minutes): these are other companies' servers.
+greenhouse:
+  - databricks
+  - stripe
+  - airbnb
+  - datadog
+  - coinbase
+  - reddit
+lever:
+  - palantir
+  - zoox

@@ -1,0 +1,33 @@
+# Databricks Asset Bundle for JobPulse.
+#   databricks bundle validate
+#   databricks bundle deploy            # dev target (default)
+#   databricks bundle run jobpulse_pipeline
+bundle:
+  name: jobpulse
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog. Databricks Free Edition gives you one called "workspace".
+    default: workspace
+  schema:
+    description: Schema for JobPulse tables. Development mode prefixes it with your user name.
+    default: jobpulse
+  source_mode:
+    description: Where Bronze reads from. "volume" (JSONL via Auto Loader) or "kafka" (Confluent Cloud).
+    default: volume
+  kafka_bootstrap_servers:
+    description: Confluent Cloud bootstrap server, used only when source_mode is "kafka".
+    default: ""
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
