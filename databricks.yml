@@ -16,16 +16,10 @@ variables:
     description: Schema for JobPulse tables. Development mode prefixes it with your user name.
     default: jobpulse
   source_mode:
-    description: Where Bronze reads from. "volume" (JSONL via Auto Loader) or "kafka" (Amazon MSK).
+    description: Where Bronze reads from. "volume" (JSONL via Auto Loader) or "kafka" (Confluent Cloud).
     default: volume
   kafka_bootstrap_servers:
-    description: Amazon MSK public bootstrap brokers (comma-separated), used only when source_mode is "kafka".
-    default: ""
-  kafka_auth:
-    description: MSK authentication, "scram" (secret scope) or "iam" (Unity Catalog service credential).
-    default: scram
-  kafka_service_credential:
-    description: Unity Catalog service credential name, used only when kafka_auth is "iam".
+    description: Confluent Cloud bootstrap server, used only when source_mode is "kafka".
     default: ""
 
 targets:

@@ -15,6 +15,4 @@ resources:
         jobpulse.landing_path: /Volumes/${var.catalog}/${resources.schemas.jobpulse.name}/${resources.volumes.landing.name}/jobs
         jobpulse.kafka.bootstrap_servers: ${var.kafka_bootstrap_servers}
         jobpulse.kafka.topic: jobs.raw
-        jobpulse.kafka.auth: ${var.kafka_auth}
         jobpulse.kafka.secret_scope: jobpulse
-        jobpulse.kafka.service_credential: ${var.kafka_service_credential}

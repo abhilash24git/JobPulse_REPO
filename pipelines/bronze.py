@@ -1,17 +1,15 @@
 # Databricks Lakeflow Declarative Pipeline (DLT): Bronze layer.
 #
-# Reads raw job envelopes either straight from Kafka (Amazon MSK) or, when
-# the workspace can't reach the cluster, from JSONL files in a Unity Catalog
-# volume via Auto Loader. Both paths produce the same Bronze table.
+# Reads raw job envelopes either straight from Kafka (Confluent Cloud) or, when
+# the workspace can't reach a broker, from JSONL files in a Unity Catalog volume
+# via Auto Loader. Both paths produce the same Bronze table.
 #
 # Pipeline configuration (set in resources/jobpulse.pipeline.yml):
 #   jobpulse.source_mode              kafka | volume
 #   jobpulse.landing_path             /Volumes/<catalog>/<schema>/landing/jobs
-#   jobpulse.kafka.bootstrap_servers  b-1.<cluster>.kafka.<region>.amazonaws.com:9196,...
+#   jobpulse.kafka.bootstrap_servers  pkc-....confluent.cloud:9092
 #   jobpulse.kafka.topic              jobs.raw
-#   jobpulse.kafka.auth               scram | iam
-#   jobpulse.kafka.secret_scope       (scram) scope holding msk_username / msk_password
-#   jobpulse.kafka.service_credential (iam) Unity Catalog service credential for an IAM role
+#   jobpulse.kafka.secret_scope       scope holding kafka_api_key / kafka_api_secret
 
 import dlt
 from pyspark.sql import DataFrame
@@ -32,43 +30,24 @@ ENVELOPE_SCHEMA = StructType(
 SOURCE_MODE = spark.conf.get("jobpulse.source_mode", "volume")  # noqa: F821 (spark is injected)
 
 
-def _msk_auth_options() -> dict[str, str]:
-    """Kafka client options for Amazon MSK.
-
-    scram: SASL/SCRAM-SHA-512 with a username/password stored in a secret scope
-           (the same user you associated with the cluster in AWS Secrets Manager).
-    iam:   IAM access control through a Unity Catalog service credential, so no
-           secrets live in Databricks. Needs a runtime that supports the
-           databricks.serviceCredential Kafka option.
-    """
-    auth = spark.conf.get("jobpulse.kafka.auth", "scram")  # noqa: F821
-    if auth == "iam":
-        return {
-            "databricks.serviceCredential": spark.conf.get("jobpulse.kafka.service_credential"),  # noqa: F821
-        }
-
+def _read_kafka() -> DataFrame:
     from pyspark.dbutils import DBUtils
 
     dbutils = DBUtils(spark)  # noqa: F821
     scope = spark.conf.get("jobpulse.kafka.secret_scope", "jobpulse")  # noqa: F821
-    username = dbutils.secrets.get(scope, "msk_username")
-    password = dbutils.secrets.get(scope, "msk_password")
-    return {
-        "kafka.security.protocol": "SASL_SSL",
-        "kafka.sasl.mechanism": "SCRAM-SHA-512",
-        "kafka.sasl.jaas.config": (
-            "kafkashaded.org.apache.kafka.common.security.scram.ScramLoginModule required "
-            f'username="{username}" password="{password}";'
-        ),
-    }
-
-
-def _read_kafka() -> DataFrame:
+    api_key = dbutils.secrets.get(scope, "kafka_api_key")
+    api_secret = dbutils.secrets.get(scope, "kafka_api_secret")
+    jaas = (
+        "kafkashaded.org.apache.kafka.common.security.plain.PlainLoginModule required "
+        f'username="{api_key}" password="{api_secret}";'
+    )
     return (
         spark.readStream.format("kafka")  # noqa: F821
         .option("kafka.bootstrap.servers", spark.conf.get("jobpulse.kafka.bootstrap_servers"))  # noqa: F821
         .option("subscribe", spark.conf.get("jobpulse.kafka.topic", "jobs.raw"))  # noqa: F821
-        .options(**_msk_auth_options())
+        .option("kafka.security.protocol", "SASL_SSL")
+        .option("kafka.sasl.mechanism", "PLAIN")
+        .option("kafka.sasl.jaas.config", jaas)
         .option("startingOffsets", "earliest")
         .option("failOnDataLoss", "false")
         .option("maxOffsetsPerTrigger", 50000)
