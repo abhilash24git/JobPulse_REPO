@@ -124,12 +124,39 @@ def test_fanout_counts_key_only_if_all_sinks_delivered():
     assert fan.flush() == set()
 
 
-def test_sasl_config_requires_credentials():
-    settings = KafkaSettings("b:9092", "SASL_SSL", None, None, "t", "d")
+def test_local_plaintext_config_has_no_sasl():
+    conf = KafkaSettings("localhost:19092", "PLAINTEXT", "t", "d").producer_config()
+    assert "security.protocol" not in conf and conf["enable.idempotence"] is True
+
+
+def test_msk_scram_config_requires_credentials():
     with pytest.raises(ValueError):
-        settings.producer_config()
-    ok = KafkaSettings("b:9092", "SASL_SSL", "k", "s", "t", "d").producer_config()
-    assert ok["security.protocol"] == "SASL_SSL" and ok["enable.idempotence"] is True
+        KafkaSettings("b-1:9196", "SASL_SSL", "t", "d").producer_config()
+    conf = KafkaSettings(
+        "b-1:9196", "SASL_SSL", "t", "d", sasl_username="u", sasl_password="p"
+    ).producer_config()
+    assert conf["security.protocol"] == "SASL_SSL"
+    assert conf["sasl.mechanisms"] == "SCRAM-SHA-512"
+    assert conf["message.max.bytes"] == 1_000_000  # MSK broker default
+
+
+def test_msk_iam_config_uses_oauthbearer_signer(monkeypatch):
+    with pytest.raises(ValueError):  # region required
+        KafkaSettings(
+            "b-1:9198", "SASL_SSL", "t", "d", sasl_mechanism="AWS_MSK_IAM"
+        ).producer_config()
+
+    conf = KafkaSettings(
+        "b-1:9198", "SASL_SSL", "t", "d", sasl_mechanism="AWS_MSK_IAM", aws_region="us-east-1"
+    ).producer_config()
+    assert conf["sasl.mechanisms"] == "OAUTHBEARER" and "sasl.username" not in conf
+
+    from aws_msk_iam_sasl_signer import MSKAuthTokenProvider
+
+    monkeypatch.setattr(
+        MSKAuthTokenProvider, "generate_auth_token", lambda region: (f"tok-{region}", 5000)
+    )
+    assert conf["oauth_cb"]("") == ("tok-us-east-1", 5.0)
 
 
 def test_packaged_sources_load():

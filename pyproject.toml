@@ -5,6 +5,7 @@ description = "Kafka producers that stream public job postings into the JobPulse
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "aws-msk-iam-sasl-signer-python>=1.0.2",
     "confluent-kafka>=2.5",
     "httpx>=0.27",
     "python-dotenv>=1.0",
