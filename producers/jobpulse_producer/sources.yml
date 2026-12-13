@@ -1,6 +1,7 @@
-# Public job boards to poll. Both APIs are public and need no key.
+# Public job boards to poll. All three APIs are public and need no key.
 # Greenhouse: https://boards-api.greenhouse.io/v1/boards/<board>/jobs
 # Lever:      https://api.lever.co/v0/postings/<company>
+# Ashby:      https://api.ashbyhq.com/posting-api/job-board/<company>
 # Add companies you want to track. Keep the list modest and the poll interval
 # long (15+ minutes): these are other companies' servers.
 greenhouse:
@@ -10,6 +11,17 @@ greenhouse:
   - datadog
   - coinbase
   - reddit
+  - doordashusa
+  - anthropic
+  - openai
+  - robinhood
+  - oscar
 lever:
   - palantir
   - zoox
+  - spotify 
+  - paytm
+ashby:
+  - ramp
+  - notion
+  - openai

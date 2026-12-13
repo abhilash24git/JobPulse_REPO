@@ -90,7 +90,7 @@ def _read_volume() -> DataFrame:
     cluster_by=["source", "company"],
 )
 @dlt.expect("parsable_envelope", "source_job_id IS NOT NULL")
-@dlt.expect("known_source", "source IN ('greenhouse', 'lever')")
+@dlt.expect("known_source", "source IN ('greenhouse', 'lever', 'ashby')")
 @dlt.expect("has_payload", "payload IS NOT NULL")
 def bronze_jobs() -> DataFrame:
     raw = _read_kafka() if SOURCE_MODE == "kafka" else _read_volume()

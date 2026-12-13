@@ -7,11 +7,18 @@ from jobpulse_producer.config import KafkaSettings, load_sources
 from jobpulse_producer.envelope import JobEnvelope, content_hash
 from jobpulse_producer.main import run_once
 from jobpulse_producer.sinks import FanOutSink, FileSink
-from jobpulse_producer.sources import fetch_greenhouse, fetch_lever
+from jobpulse_producer.sources import fetch_ashby, fetch_greenhouse, fetch_lever
 from jobpulse_producer.state import SeenStore
 
 GREENHOUSE = {"jobs": [{"id": 1, "title": "Data Engineer"}, {"id": 2, "title": "ML Engineer"}]}
 LEVER = [{"id": "abc", "text": "Analytics Engineer"}, {"text": "missing id"}]
+ASHBY = {
+    "jobs": [
+        {"id": "a-1", "title": "Data Engineer", "isListed": True},
+        {"id": "a-2", "title": "Hidden Role", "isListed": False},
+        {"title": "missing id"},
+    ]
+}
 
 
 def mock_client(routes: dict[str, httpx.Response]) -> httpx.Client:
@@ -48,6 +55,12 @@ def client():
                 200, json=GREENHOUSE
             ),
             "https://api.lever.co/v0/postings/globex": httpx.Response(200, json=LEVER),
+            "https://api.ashbyhq.com/posting-api/job-board/initech": httpx.Response(
+                200, json=ASHBY
+            ),
+            "https://api.ashbyhq.com/posting-api/job-board/broken": httpx.Response(
+                200, json={"success": False}
+            ),
         }
     )
 
@@ -74,6 +87,15 @@ def test_envelope_rejects_empty_id():
 def test_fetchers_parse_ids(client):
     assert [i for i, _ in fetch_greenhouse(client, "acme")] == ["1", "2"]
     assert [i for i, _ in fetch_lever(client, "globex")] == ["abc"]  # record without id skipped
+
+
+def test_ashby_skips_unlisted_and_missing_ids(client):
+    assert [i for i, _ in fetch_ashby(client, "initech")] == ["a-1"]
+
+
+def test_ashby_unexpected_response_raises(client):
+    with pytest.raises(ValueError):
+        fetch_ashby(client, "broken")
 
 
 def test_run_once_sends_only_changes(tmp_path, client):

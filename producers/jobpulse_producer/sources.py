@@ -59,9 +59,24 @@ def fetch_lever(client: httpx.Client, company: str) -> list[RawJob]:
     return [(str(job["id"]), job) for job in data if job.get("id")]
 
 
+def fetch_ashby(client: httpx.Client, company: str) -> list[RawJob]:
+    data = _get_json(
+        client,
+        f"https://api.ashbyhq.com/posting-api/job-board/{company}",
+        params={"includeCompensation": "true"},
+    )
+    if not isinstance(data, dict) or "jobs" not in data:
+        raise ValueError(f"unexpected Ashby response for {company}: {str(data)[:200]}")
+    # isListed=false marks jobs the company hid from its public board; skip them.
+    return [
+        (str(job["id"]), job) for job in data["jobs"] if job.get("id") and job.get("isListed", True)
+    ]
+
+
 FETCHERS: dict[str, Fetcher] = {
     "greenhouse": fetch_greenhouse,
     "lever": fetch_lever,
+    "ashby": fetch_ashby,
 }
 
 

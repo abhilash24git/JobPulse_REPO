@@ -10,7 +10,7 @@ Declarative Pipelines · Delta Lake · Unity Catalog · Auto Loader · Databrick
 ## Architecture
 
 ```
-Greenhouse / Lever public job boards
+Greenhouse / Lever / Ashby public job boards
         │  Python producer: polls every 15 min, sends only new or changed jobs
         ▼
 Kafka topic jobs.raw  (key = source:company:job_id, compacted)  + jobs.dlq
@@ -126,6 +126,7 @@ tests/                         pytest unit tests
 
 ## Data sources
 
-Only public job board endpoints are used (Greenhouse Job Board API, Lever Postings API),
+Only public job board endpoints are used (Greenhouse Job Board API, Lever Postings API, Ashby
+Posting API),
 polled at most every 15 minutes, a few companies at a time. Postings belong to their
 companies; this project is for learning and analysis.
